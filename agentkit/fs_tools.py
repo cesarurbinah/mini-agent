@@ -16,22 +16,22 @@ def make_file_tools(base_dir, max_chars: int = 20_000, examples: Sequence[str] =
     rel = f"./{base.name}"
     examples_text = ""
     if examples:
-        examples_text = " (por ejemplo: " + ", ".join(f"'{e}'" for e in examples) + ")"
+        examples_text = " (for example: " + ", ".join(f"'{e}'" for e in examples) + ")"
 
     @tool(
         description=(
-            f"Lista los archivos y directorios dentro de la carpeta {rel} o de una subcarpeta relativa. "
-            f"Usa path='.' para listar la raíz de {rel}."
+            f"Lists the files and directories inside the folder {rel} or a relative subfolder. "
+            f"Use path='.' to list the root of {rel}."
         ),
-        params={"path": f"Ruta relativa dentro de {rel} a listar. Por defecto '.' (raíz de {rel})."},
+        params={"path": f"Relative path inside {rel} to list. Defaults to '.' (root of {rel})."},
     )
     def list_files(path: str = ".") -> dict:
         try:
             target = resolve_safe_path(base, path)
             if not target.exists():
-                return {"error": f"La ruta '{path}' no existe."}
+                return {"error": f"The path '{path}' does not exist."}
             if not target.is_dir():
-                return {"error": f"La ruta '{path}' no es un directorio."}
+                return {"error": f"The path '{path}' is not a directory."}
 
             items = []
             for item in sorted(target.iterdir()):
@@ -40,19 +40,19 @@ def make_file_tools(base_dir, max_chars: int = 20_000, examples: Sequence[str] =
         except PermissionError as e:
             return {"error": str(e)}
         except Exception as e:
-            return {"error": f"Error al listar archivos: {str(e)}"}
+            return {"error": f"Error listing files: {str(e)}"}
 
     @tool(
-        description=f"Lee el contenido completo de un archivo de texto dentro de la carpeta {rel}.",
-        params={"path": f"Ruta relativa del archivo a leer dentro de {rel}{examples_text}."},
+        description=f"Reads the full contents of a text file inside the folder {rel}.",
+        params={"path": f"Relative path of the file to read inside {rel}{examples_text}."},
     )
     def read_file(path: str) -> dict:
         try:
             target = resolve_safe_path(base, path)
             if not target.exists():
-                return {"error": f"El archivo '{path}' no existe."}
+                return {"error": f"The file '{path}' does not exist."}
             if not target.is_file():
-                return {"error": f"La ruta '{path}' no es un archivo regular."}
+                return {"error": f"The path '{path}' is not a regular file."}
 
             with open(target, "r", encoding="utf-8", errors="replace") as f:
                 content = f.read(max_chars + 1)  # one extra character to know whether it was truncated
@@ -62,6 +62,6 @@ def make_file_tools(base_dir, max_chars: int = 20_000, examples: Sequence[str] =
         except PermissionError as e:
             return {"error": str(e)}
         except Exception as e:
-            return {"error": f"Error al leer el archivo: {str(e)}"}
+            return {"error": f"Error reading the file: {str(e)}"}
 
     return [list_files, read_file]

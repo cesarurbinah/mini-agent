@@ -48,9 +48,9 @@ class TestCliContract(unittest.TestCase):
     def test_path_traversal_is_blocked_end_to_end(self):
         p, reqs = run_cli([T(1, [("c1", "read_file", {"path": "../.gitignore"})]), R(2, "No puedo.")])
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertIn("denegado", p.stdout.lower())
+        self.assertIn("denied", p.stdout.lower())
         sent_back = json.dumps(reqs[1]["input"], ensure_ascii=False)
-        self.assertIn("denegado", sent_back.lower())
+        self.assertIn("denied", sent_back.lower())
         self.assertNotIn("__pycache__", sent_back)  # real content of the .gitignore: it must not come out
 
     def test_iteration_limit_has_no_final_answer_marker(self):

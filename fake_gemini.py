@@ -48,7 +48,7 @@ class FakeGemini:
                 length = int(self.headers.get("Content-Length", 0))
                 body = json.loads(self.rfile.read(length) or b"{}")
                 outer.requests.append(body)
-                item = outer.responses.pop(0) if outer.responses else text_response(99, "(sin guion)")
+                item = outer.responses.pop(0) if outer.responses else text_response(99, "(no script)")
                 status, payload = item if isinstance(item, tuple) else (200, item)
                 data = json.dumps(payload).encode("utf-8")
                 self.send_response(status)

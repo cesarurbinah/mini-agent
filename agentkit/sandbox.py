@@ -26,7 +26,7 @@ def resolve_safe_path(base_dir, rel_path: str = ".") -> Path:
 
     path_obj = Path(cleaned)
     if path_obj.is_absolute():
-        raise PermissionError(f"Acceso denegado: rutas absolutas no permitidas ('{rel_path}').")
+        raise PermissionError(f"Access denied: absolute paths are not allowed ('{rel_path}').")
 
     target = (base / path_obj).resolve()
 
@@ -34,7 +34,7 @@ def resolve_safe_path(base_dir, rel_path: str = ".") -> Path:
         target.relative_to(base)
     except ValueError:
         raise PermissionError(
-            f"Acceso denegado: '{rel_path}' intenta acceder fuera de la carpeta permitida ./{name}."
+            f"Access denied: '{rel_path}' tries to reach outside the allowed folder ./{name}."
         )
 
     return target

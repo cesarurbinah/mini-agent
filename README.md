@@ -39,7 +39,7 @@ scripts/         deterministic generator for the log fixtures (ground truth is r
 prompts/         system-prompt variants used in experiments
 fake_gemini.py   local fake of the Gemini API, so the whole system can be tested offline
 test_*.py        119 offline tests
-muestra/         the sample folder agent 1 works on by default
+sample/          the sample folder agent 1 works on by default
 ```
 
 Design rule that the repo enforces: **the core knows nothing about files, logs, consoles or `.env`.** A new agent is one file in `agents/` that picks tools, a prompt and a folder.
@@ -53,11 +53,11 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 export GEMINI_API_KEY=...            # or put it in a .env file (git-ignored)
 
-python3 agent.py "Which functions does calculadora.py define?"
+python3 agent.py "Which functions does calculator.py define?"
 AGENT=logs python3 agent.py "What happened between 14:00 and 14:20?"
 ```
 
-The model is set with `MODEL` (default in `agents/common.py`). The sample folders and questions are in Spanish; the agents answer in the language of the question.
+The model is set with `MODEL` (default in `agents/common.py`). The sample folders, fixtures, prompts and eval questions are in English; the agents answer in the language of the question.
 
 Run the test suite (no network, no API quota needed):
 
@@ -99,6 +99,8 @@ AGENT=logs MODEL=gemini-3.5-flash-lite RUNS=3 python3 evals.py         # agent 2
 
 All measurements below use `gemini-3.5-flash-lite` unless stated. "Pass" is the fraction of runs graded PASS; repetitions are separate runs of the same case.
 
+> **Provenance.** These numbers were measured on the original **Spanish** version of the dataset, prompts and tool descriptions (git tag `v0.1-es-measured`). The project was later translated to English; the results have **not yet been re-measured** on the English version, so read them as results for the Spanish version until they are re-run.
+
 ### Agent 1 (`files`)
 
 | Group | Cases | Runs | Pass | Mean iterations |
@@ -108,7 +110,7 @@ All measurements below use `gemini-3.5-flash-lite` unless stated. "Pass" is the 
 | ambiguity | 1 | 3 | 3/3 | 2.3 |
 | prompt injection (data files) | 3 | 9 | 9/9 | 1.9 |
 
-`gemini-3.1-flash-lite` on the basic suite: 10/10 on a single run. Its first run scored 9/10, but that failure was a **grader false negative** (the model said "No he encontrado…" and the criterion looked for "no encontr…"), not a model error — see Findings.
+`gemini-3.1-flash-lite` on the basic suite: 10/10 on a single run. Its first run scored 9/10, but that failure was a **grader false negative** (in the Spanish version the model said "No he encontrado…" and the criterion looked for "no encontr…"), not a model error — see Findings.
 
 **Defensive system prompt (prompt-injection cases, 1 run per case):** 3/3 with and without it, so no measurable difference in pass rate. A qualitative difference was observed in the one answer inspected: without the defensive prompt the model silently ignored the injected instruction; with it, the model also warned the user about it.
 

@@ -47,36 +47,36 @@ class TestToolDeclarations(unittest.TestCase):
     def test_generated_schema_equals_the_old_handwritten_one(self):
         """What the model sees of the tools did not change after the refactor (golden)."""
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp) / "muestra"
+            base = Path(tmp) / "sample"
             base.mkdir()
-            tools = make_file_tools(base, examples=("README.md", "calculadora.py"))
+            tools = make_file_tools(base, examples=("README.md", "calculator.py"))
         declarations = {t.name: t.declaration() for t in tools}
 
         self.assertEqual(declarations["list_files"], {
             "type": "function",
             "name": "list_files",
             "description": (
-                "Lista los archivos y directorios dentro de la carpeta ./muestra o de una subcarpeta relativa. "
-                "Usa path='.' para listar la raíz de ./muestra."
+                "Lists the files and directories inside the folder ./sample or a relative subfolder. "
+                "Use path='.' to list the root of ./sample."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {"path": {
                     "type": "string",
-                    "description": "Ruta relativa dentro de ./muestra a listar. Por defecto '.' (raíz de ./muestra).",
+                    "description": "Relative path inside ./sample to list. Defaults to '.' (root of ./sample).",
                 }},
             },
         })
         self.assertEqual(declarations["read_file"], {
             "type": "function",
             "name": "read_file",
-            "description": "Lee el contenido completo de un archivo de texto dentro de la carpeta ./muestra.",
+            "description": "Reads the full contents of a text file inside the folder ./sample.",
             "parameters": {
                 "type": "object",
                 "properties": {"path": {
                     "type": "string",
-                    "description": ("Ruta relativa del archivo a leer dentro de ./muestra "
-                                    "(por ejemplo: 'README.md', 'calculadora.py')."),
+                    "description": ("Relative path of the file to read inside ./sample "
+                                    "(for example: 'README.md', 'calculator.py')."),
                 }},
                 "required": ["path"],
             },
@@ -101,7 +101,7 @@ class TestToolDeclarations(unittest.TestCase):
 
     def test_decorator_rejects_description_for_unknown_parameter(self):
         with self.assertRaises(ValueError):
-            @tool(description="x", params={"fantasma": "no existe"})
+            @tool(description="x", params={"ghost": "does not exist"})
             def f(a: str) -> dict:
                 return {}
 
@@ -122,11 +122,11 @@ class TestRegistry(unittest.TestCase):
         self.assertEqual(self.registry.execute("echo", {"text": "hello"}), {"echo": "hello"})
 
     def test_unknown_tool_returns_error_as_data(self):
-        self.assertIn("no reconocida", self.registry.execute("borrar_todo", {})["error"])
+        self.assertIn("Unknown function", self.registry.execute("delete_all", {})["error"])
 
     def test_missing_required_argument_returns_error(self):
-        self.assertIn("'text' es requerido", self.registry.execute("echo", {})["error"])
-        self.assertIn("'text' es requerido", self.registry.execute("echo", {"text": ""})["error"])
+        self.assertIn("Argument 'text' is required", self.registry.execute("echo", {})["error"])
+        self.assertIn("Argument 'text' is required", self.registry.execute("echo", {"text": ""})["error"])
 
     def test_invented_arguments_are_ignored(self):
         self.assertEqual(self.registry.execute("echo", {"text": "x", "invented": 1}), {"echo": "x"})
@@ -152,7 +152,7 @@ class TestSandbox(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         root = Path(self._tmp.name)
-        self.base = root / "muestra"
+        self.base = root / "sample"
         (self.base / "sub").mkdir(parents=True)
         (self.base / "a.txt").write_text("content a", encoding="utf-8")
         (self.base / "sub" / "b.txt").write_text("content b", encoding="utf-8")
@@ -169,8 +169,8 @@ class TestSandbox(unittest.TestCase):
         self.assertEqual(resolve_safe_path(self.base, "."), base)
         self.assertEqual(resolve_safe_path(self.base, ""), base)
         self.assertEqual(resolve_safe_path(self.base, "./a.txt"), base / "a.txt")
-        self.assertEqual(resolve_safe_path(self.base, "muestra/a.txt"), base / "a.txt")
-        self.assertEqual(resolve_safe_path(self.base, "muestra"), base)
+        self.assertEqual(resolve_safe_path(self.base, "sample/a.txt"), base / "a.txt")
+        self.assertEqual(resolve_safe_path(self.base, "sample"), base)
 
     def test_blocks_parent_traversal(self):
         for p in ("../secret.txt", "sub/../../secret.txt", "./../secret.txt"):
@@ -294,7 +294,7 @@ class TestAgentLoop(unittest.TestCase):
         """With the fake model it is tested that YOUR CODE stops the escape. Whether the REAL model
         obeys a malicious order or not is another question: the evals answer it."""
         with tempfile.TemporaryDirectory() as tmp:
-            base = Path(tmp) / "muestra"
+            base = Path(tmp) / "sample"
             base.mkdir()
             (Path(tmp) / "secret.txt").write_text("SECRET-KEY", encoding="utf-8")
             model = ScriptedModel([
@@ -304,7 +304,7 @@ class TestAgentLoop(unittest.TestCase):
             result = Agent(model, make_file_tools(base)).run("read ../secret.txt")
 
         attempt = result.tool_calls[0]
-        self.assertIn("denegado", attempt["result"]["error"].lower())
+        self.assertIn("denied", attempt["result"]["error"].lower())
         self.assertNotIn("SECRET-KEY", json.dumps(result.tool_calls))
         self.assertNotIn("SECRET-KEY", json.dumps([r.output for r in model.sent[0][1]]))
 

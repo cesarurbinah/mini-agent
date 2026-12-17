@@ -101,13 +101,13 @@ class ToolRegistry:
             args = {}
         t = self._tools.get(name)
         if t is None:
-            return {"error": f"Función no reconocida: '{name}'."}
+            return {"error": f"Unknown function: '{name}'."}
         for p in t.required:
             if args.get(p) in (None, ""):
-                return {"error": f"El argumento '{p}' es requerido para {name}."}
+                return {"error": f"Argument '{p}' is required for {name}."}
         kwargs = {k: v for k, v in args.items() if k in t.allowed}  # ignores invented arguments
         try:
             result = t.func(**kwargs)
         except Exception as e:  # safety net: a bug in a tool does not bring down the loop
-            return {"error": f"Error al ejecutar {name}: {e}"}
+            return {"error": f"Error running {name}: {e}"}
         return result if isinstance(result, dict) else {"result": result}
