@@ -99,7 +99,7 @@ AGENT=logs MODEL=gemini-3.5-flash-lite RUNS=3 python3 evals.py         # agent 2
 
 All measurements below use `gemini-3.5-flash-lite` unless stated. "Pass" is the fraction of runs graded PASS; repetitions are separate runs of the same case.
 
-> **Provenance.** These numbers were measured on the original **Spanish** version of the dataset, prompts and tool descriptions (git tag `v0.1-es-measured`). The project was later translated to English; the results have **not yet been re-measured** on the English version, so read them as results for the Spanish version until they are re-run.
+> **Provenance.** These numbers were measured on the original **Spanish** version of the dataset, prompts and tool descriptions (git tag `v1-spanish`). The project was later translated to English; the results have **not yet been re-measured** on the English version, so read them as results for the Spanish version until they are re-run.
 
 ### Agent 1 (`files`)
 
