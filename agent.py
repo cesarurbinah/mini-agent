@@ -22,6 +22,7 @@ def run_agent(prompt: str, agent_name: str = DEFAULT_AGENT) -> str:
     print("=" * 65)
     print(f"🤖 STARTING {module.TITLE}")
     print(f"Model: {MODEL}")
+    print(f"Language pack: {module.PACK.name}")
     print(f"Restricted directory: {module.DEFAULT_BASE_DIR}")
     print(f"Max iterations: {MAX_ITERATIONS}")
     print(f"Prompt: {prompt}")

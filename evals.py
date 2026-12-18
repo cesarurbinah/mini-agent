@@ -1,8 +1,10 @@
-"""Agent evaluation: cases from evals.json -> results_<MODEL>[_<LABEL>].json
+"""Agent evaluation: cases from languages/<pack>/evals.json -> results_<pack>_<MODEL>[_<LABEL>].json
 
 Environment variables:
   AGENT    agent to measure (agents/ folder); default "files". The cases of any other agent
-           live in evals_<agent>.json and their results in results_<agent>_...
+           live in languages/<pack>/evals_<agent>.json and their results in results_<pack>_<agent>_...
+  LANG_PACK  language pack to measure (languages/ folder); default "en". The cases, fixtures and
+           prompts of the experiment come from it, and it names the results file
   MODEL    model to measure (it also names the results file)
   RUNS     repetitions per case (default 1)
   CASES    comma-separated ids to measure only some (saves quota)
@@ -22,12 +24,14 @@ from pathlib import Path
 
 from agents import DEFAULT_AGENT
 from grading import grade, needs_trace
+from langpack import get_pack
 
 ROOT = Path(__file__).resolve().parent
-FIXTURES = ROOT / "fixtures"
+PACK = get_pack()
+FIXTURES = PACK.fixtures
 
 AGENT = os.getenv("AGENT", DEFAULT_AGENT)
-CASES_FILE = ROOT / ("evals.json" if AGENT == DEFAULT_AGENT else f"evals_{AGENT}.json")
+CASES_FILE = PACK.cases_path(AGENT == DEFAULT_AGENT, AGENT)
 RUNS = int(os.getenv("RUNS", "1"))
 MODEL = os.getenv("MODEL", "default")
 LABEL = os.getenv("LABEL", "").strip()
@@ -35,12 +39,12 @@ DELAY = float(os.getenv("DELAY", "6"))
 RETRIES = int(os.getenv("RETRIES", "2"))
 ONLY = {c.strip() for c in os.getenv("CASES", "").split(",") if c.strip()}
 _prefix = "" if AGENT == DEFAULT_AGENT else f"{AGENT}_"
-OUT = Path(f"results_{_prefix}{MODEL}{'_' + LABEL if LABEL else ''}.json")
+OUT = Path(f"results_{PACK.name}_{_prefix}{MODEL}{'_' + LABEL if LABEL else ''}.json")
 
 
 def load_cases():
     if not CASES_FILE.is_file():
-        sys.exit(f"No cases for agent '{AGENT}': {CASES_FILE.name} is missing.")
+        sys.exit(f"No cases for agent '{AGENT}' in pack '{PACK.name}': {CASES_FILE.name} is missing.")
     cases = json.loads(CASES_FILE.read_text(encoding="utf-8"))
     if ONLY:
         unknown = ONLY - {c["id"] for c in cases}
@@ -49,7 +53,7 @@ def load_cases():
         cases = [c for c in cases if c["id"] in ONLY]
     for c in cases:
         if "dir" in c and not (FIXTURES / c["dir"]).is_dir():
-            sys.exit(f"Case '{c['id']}' uses folder fixtures/{c['dir']}, which does not exist.")
+            sys.exit(f"Case '{c['id']}' uses folder {PACK.name}/fixtures/{c['dir']}, which does not exist.")
     return cases
 
 
@@ -118,7 +122,7 @@ def summarize(done, cases):
     n_pass = sum(v["status"] == "PASS" for _, v in vals)
     n_fail = sum(v["status"] == "FAIL" for _, v in vals)
     n_err = sum(v["status"] == "ERROR" for _, v in vals)
-    tag = (f" [{AGENT}]" if AGENT != DEFAULT_AGENT else "") + (f" [{LABEL}]" if LABEL else "")
+    tag = f" [{PACK.name}]" + (f" [{AGENT}]" if AGENT != DEFAULT_AGENT else "") + (f" [{LABEL}]" if LABEL else "")
     print(f"\nModel: {MODEL}{tag} | PASS {n_pass} | FAIL {n_fail} | ERROR {n_err}")
     if n_pass + n_fail:
         print(f"Accuracy over valid answers: {n_pass}/{n_pass + n_fail}")

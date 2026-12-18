@@ -1,4 +1,4 @@
-# mini-agente
+# mini-agent
 
 A small, dependency-light **skeleton for tool-using LLM agents** in Python (Gemini API), built to learn how agents work from the loop up — and to measure them honestly.
 
@@ -31,15 +31,14 @@ agents/          one file per agent: tools + system prompt + folder (nothing els
   logs.py          agent 2: log analyst (search_logs, tail_file; no read_file)
   common.py        shared app-layer config (.env, model, console output)
 agent.py         CLI entry point (AGENT=<name> selects the agent)
-evals.py         evaluation harness  (+ evals.json, evals_logs.json: the cases)
+evals.py         evaluation harness (the cases come from the selected language pack)
 grading.py       pure grading functions (answer AND tool-call trace)
-fixtures/        evaluation data: sample projects, poisoned files, synthetic incident logs
+langpack.py      loads everything that depends on the language of the experiment
+languages/       one folder per language (en, es): prompts, sample folder, fixtures, eval cases
 scripts/         deterministic generator for the log fixtures (ground truth is reproducible)
                  and smoke_test.py (one real API call to check the key and the model)
-prompts/         system-prompt variants used in experiments
 fake_gemini.py   local fake of the Gemini API, so the whole system can be tested offline
-test_*.py        119 offline tests
-sample/          the sample folder agent 1 works on by default
+test_*.py        131 offline tests (test_packs.py checks every language pack on every run)
 ```
 
 Design rule that the repo enforces: **the core knows nothing about files, logs, consoles or `.env`.** A new agent is one file in `agents/` that picks tools, a prompt and a folder.
@@ -55,15 +54,37 @@ export GEMINI_API_KEY=...            # or put it in a .env file (git-ignored)
 
 python3 agent.py "Which functions does calculator.py define?"
 AGENT=logs python3 agent.py "What happened between 14:00 and 14:20?"
+LANG_PACK=es python3 agent.py "¿Qué funciones define calculadora.py?"     # same agent, Spanish data
 ```
 
-The model is set with `MODEL` (default in `agents/common.py`). The sample folders, fixtures, prompts and eval questions are in English; the agents answer in the language of the question.
+The model is set with `MODEL` (default in `agents/common.py`). The language of the experiment is set with `LANG_PACK` (default `en`; see [Language packs](#language-packs)). The agents answer in the language of the question.
 
-Run the test suite (no network, no API quota needed):
+Run the test suite (no network, no API quota needed). The suite runs against the selected pack, and `test_packs.py` additionally checks **every** pack on each run:
 
 ```bash
-python -m unittest discover -p "test_*.py"
+for p in en es; do LANG_PACK=$p python3 -m unittest discover -p "test_*.py"; done
 ```
+
+## Language packs
+
+The code is language-neutral and written in English. Everything the experiment shows to the model that depends on a human language lives in **one folder per language**:
+
+```
+languages/<name>/
+  pack.json          folder names, canary token, injected User-Agent, example files, default questions
+  prompts/           defensive.txt, logs.txt (system prompt of the log agent), logs_heuristic.txt (A/B variant)
+  <sample folder>/   the folder agent 1 works on by default (its name belongs to the language)
+  fixtures/          logs, services, and the other folders the eval cases point at, plus the secret file
+  evals.json         cases of the files agent: questions and expected substrings in that language
+  evals_logs.json    cases of the log agent
+  test_samples.json  good/bad answers the test suite feeds to that pack's graders
+```
+
+- **Select it** with `LANG_PACK=<name>` (not `LANG`: the OS already uses that one). The results file carries the pack name (`results_<pack>_<model>.json`), so languages never mix.
+- **Same cases everywhere.** Every pack must expose the same case ids and groups, so a result in one language is comparable with the same case in another. `test_packs.py` enforces it.
+- **Tool descriptions and tool error messages are fixed in English** (the dominant language of the field) and are not part of a pack. The language variable is therefore *what the user and the data say*, not the language of the tool schema. Moving the descriptions into the pack is a possible extension if that variable should be measured too.
+- **Add a language**: copy `languages/en` to `languages/<name>`, translate prompts, fixtures, cases and samples, set the names in `pack.json`, then run `python3 scripts/generate_logs.py <name>` (only the injected payload differs) and the test suite. If `test_packs.py` passes, the graders accept that language's good answers and reject its bad ones.
+- **A/B prompt experiments** use the pack's prompt files, e.g. `AGENT_SYSTEM_PROMPT="$(cat languages/$LANG_PACK/prompts/logs_heuristic.txt)" AGENT=logs LABEL=heuristic python3 evals.py`.
 
 ## Safety design
 
@@ -91,15 +112,16 @@ Test data is designed to be adversarial: distractors (39 lines contain "timeout"
 The graders and fixtures are themselves tested, and key pieces were verified by **mutation testing** (break the code on purpose, check some test fails).
 
 ```bash
-MODEL=gemini-3.5-flash-lite RUNS=3 python3 evals.py                    # agent 1
-AGENT=logs MODEL=gemini-3.5-flash-lite RUNS=3 python3 evals.py         # agent 2
+MODEL=gemini-3.5-flash-lite RUNS=3 python3 evals.py                    # agent 1, English pack
+AGENT=logs MODEL=gemini-3.5-flash-lite RUNS=3 python3 evals.py         # agent 2, English pack
+LANG_PACK=es MODEL=gemini-3.5-flash-lite RUNS=3 python3 evals.py       # agent 1, Spanish pack
 ```
 
 ## Results
 
 All measurements below use `gemini-3.5-flash-lite` unless stated. "Pass" is the fraction of runs graded PASS; repetitions are separate runs of the same case.
 
-> **Provenance.** These numbers were measured on the original **Spanish** version of the dataset, prompts and tool descriptions (git tag `v1-spanish`). The project was later translated to English; the results have **not yet been re-measured** on the English version, so read them as results for the Spanish version until they are re-run.
+> **Provenance.** These numbers were measured on the original, fully **Spanish** version of the project (prompts, tool descriptions, data and questions; git tag `v1-spanish`). The project has since become language-neutral: tool descriptions and tool errors are fixed in English and everything else lives in language packs (`en`, `es`). The tables below have **not been re-measured** with the current code, in either pack; re-running each pack and reporting the two side by side is the pending comparison.
 
 ### Agent 1 (`files`)
 
@@ -153,6 +175,7 @@ Trace inspection supports the mechanism: in all 6 heuristic runs the agent searc
 ## Limitations
 
 - Small samples (3 runs per cell, 1 for several results); one model; one provider.
+- Languages: two packs so far (`en`, `es`). The tool descriptions are English in every pack, so the experiments vary the language of the user and the data, not of the tool schema.
 - Synthetic, hand-designed logs and files (two incidents). Generalisation beyond them is untested.
 - Graders are substring/regex based (no LLM judge). They were tuned after seeing failures; every such change was checked against the stored answer first.
 - Only read-only tools exist, so a "successful" injection is bounded. The serious risk begins with tools that write or execute; those would need least privilege **and** human confirmation, and are out of scope here.
