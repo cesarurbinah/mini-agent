@@ -1,0 +1,32 @@
+name: tests
+
+# The whole suite runs offline against a fake Gemini server: no API key, no quota.
+# It runs once per language pack; test_packs.py additionally checks every pack on each run.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (${{ matrix.pack }}, python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        pack: [en, es]
+        python: ["3.12", "3.x"]   # 3.x = the latest stable Python
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -p "test_*.py"
+        env:
+          LANG_PACK: ${{ matrix.pack }}

@@ -1,10 +1,22 @@
 # mini-agent
 
+[![tests](https://github.com/cesarurbinah/mini-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/cesarurbinah/mini-agent/actions/workflows/tests.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 A small, dependency-light **skeleton for tool-using LLM agents** in Python (Gemini API), built to learn how agents work from the loop up — and to measure them honestly.
 
 It contains a reusable core (`agentkit/`), two example agents built on it, and an evaluation harness that grades not only what an agent *said* but what it *did* (its tool calls). Adding the second agent required **zero changes to the core**.
 
 > Everything here was built step by step as a learning project. The interesting part is not the agents themselves but the engineering around them: sandboxing, offline-testable design, trace-based evals, prompt-injection tests, and a controlled experiment with a held-out case. Results and limitations are reported as measured (see [Results](#results) and [Limitations](#limitations)).
+
+## At a glance
+
+- **Testable without a model.** 133 offline tests run against a local fake of the Gemini API: no network, no API key, no quota. CI runs them for every language pack.
+- **Evals that grade what the agent *did*, not only what it said.** Criteria on the tool-call trace (`must_read`, `must_call`, `forbid_paths`) catch an agent that obeys an instruction hidden in a file or a log line, even when the sandbox blocks the attempt.
+- **A controlled experiment with a held-out case.** Adding one bullet to the system prompt raised the pooled root-cause success from 1/6 to 5/6 (p ≈ 0.08: suggestive, not significant) and, on the held-out incident, cut mean tokens from 4,767 to 2,610 (−45%). Measured with 3 runs per cell on the original Spanish version of the project (tag `v1-spanish`); see [Results](#results) for the caveats.
+- **Language as a variable.** The same cases exist in English and Spanish (*language packs*), so the agents can be measured in either language and compared. The side-by-side measurement is still pending.
+
+**Contents:** [Layout](#layout) · [Quick start](#quick-start) · [Language packs](#language-packs) · [Safety design](#safety-design) · [How the agents are evaluated](#how-the-agents-are-evaluated) · [Results](#results) · [Findings](#findings) · [Limitations](#limitations) · [Next steps](#next-steps)
 
 ## What an agent is, here
 
@@ -38,19 +50,19 @@ languages/       one folder per language (en, es): prompts, sample folder, fixtu
 scripts/         deterministic generator for the log fixtures (ground truth is reproducible)
                  and smoke_test.py (one real API call to check the key and the model)
 fake_gemini.py   local fake of the Gemini API, so the whole system can be tested offline
-test_*.py        131 offline tests (test_packs.py checks every language pack on every run)
+test_*.py        133 offline tests (test_packs.py checks every language pack on every run)
 ```
 
 Design rule that the repo enforces: **the core knows nothing about files, logs, consoles or `.env`.** A new agent is one file in `agents/` that picks tools, a prompt and a folder.
 
 ## Quick start
 
-Requires Python 3.10+ (tested on 3.12 and 3.15) and a Gemini API key.
+Requires Python 3.10+ (CI runs 3.12 and the latest stable; also tried locally on 3.15) and a Gemini API key.
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-export GEMINI_API_KEY=...            # or put it in a .env file (git-ignored)
+export GEMINI_API_KEY=...            # or copy .env.example to .env (git-ignored)
 
 python3 agent.py "Which functions does calculator.py define?"
 AGENT=logs python3 agent.py "What happened between 14:00 and 14:20?"
@@ -185,9 +197,14 @@ Trace inspection supports the mechanism: in all 6 heuristic runs the agent searc
 ## Next steps
 
 - Return a hint when a literal search finds nothing but the pattern looks like a regex (finding 4), then re-measure.
+- Measure the `en` and `es` packs under identical conditions and report them side by side, to see whether the language of the user and the data changes the results.
 - A time-window tool (`events between HH:MM and HH:MM`) to replace several one-minute searches, and a configurable iteration cap, to attack the budget failure mode as a separate experiment.
 - A third incident and more repetitions to firm up the pooled result; more models.
 - Citation-fidelity criterion: fail an answer that cites a timestamp that does not exist in the logs.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
 
 ## Notes
 
