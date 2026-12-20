@@ -111,6 +111,29 @@ class TestSearchLogs(unittest.TestCase):
         out = call(self.r, "search_logs", pattern="198.51.100.23")
         self.assertEqual(out["files_searched"], 2)
 
+    def test_literal_search_with_regex_syntax_and_no_matches_carries_a_hint(self):
+        """Finding 4: the model used alternation without regex=true and got a silent zero."""
+        out = call(self.r, "search_logs", pattern="14:02|14:03", path="app.log")
+        self.assertEqual(out["total_matches"], 0)
+        self.assertIn("regex=true", out["hint"])
+        for tell in ("a|b", "error.*timeout", "\\d+", "^ERROR", "failed$", "x.+y"):
+            self.assertIn("hint", call(self.r, "search_logs", pattern=tell, path="app.log"), tell)
+
+    def test_the_hint_is_not_added_when_it_would_be_noise_or_misleading(self):
+        # real matches: no hint
+        self.assertNotIn("hint", call(self.r, "search_logs", pattern="Timeout calling wompi", path="app.log"))
+        # plain text with no matches: nothing suggests a regex
+        self.assertNotIn("hint", call(self.r, "search_logs", pattern="zzzzzz", path="app.log"))
+        # brackets and parentheses appear literally in logs; advising regex=true for them would mislead
+        for literal in ("[NOPE]", "(nope)", "nope (v2)"):
+            out = call(self.r, "search_logs", pattern=literal, path="app.log")
+            self.assertEqual(out["total_matches"], 0)
+            self.assertNotIn("hint", out, literal)
+        # regex mode already: the model did the right thing
+        out = call(self.r, "search_logs", pattern="14:02|14:03", path="app.log", regex=True)
+        self.assertGreater(out["total_matches"], 0)
+        self.assertNotIn("hint", out)
+
     def test_bad_arguments_are_errors_not_crashes(self):
         self.assertIn("integer", call(self.r, "search_logs", pattern="x", max_matches="many")["error"])
         self.assertIn("does not exist", call(self.r, "search_logs", pattern="x", path="missing.log")["error"])

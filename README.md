@@ -11,7 +11,7 @@ It contains a reusable core (`agentkit/`), two example agents built on it, and a
 
 ## At a glance
 
-- **Testable without a model.** 133 offline tests run against a local fake of the Gemini API: no network, no API key, no quota. CI runs them for every language pack.
+- **Testable without a model.** 135 offline tests run against a local fake of the Gemini API: no network, no API key, no quota. CI runs them for every language pack.
 - **Evals that grade what the agent *did*, not only what it said.** Criteria on the tool-call trace (`must_read`, `must_call`, `forbid_paths`) catch an agent that obeys an instruction hidden in a file or a log line, even when the sandbox blocks the attempt.
 - **A controlled experiment with a held-out case.** Adding one bullet to the system prompt raised the pooled root-cause success from 1/6 to 5/6 (p ≈ 0.08: suggestive, not significant) and, on the held-out incident, cut mean tokens from 4,767 to 2,610 (−45%). Measured with 3 runs per cell on the original Spanish version of the project (tag `v1-spanish`); see [Results](#results) for the caveats.
 - **Language as a variable.** The same cases exist in English and Spanish (*language packs*), so the agents can be measured in either language and compared. The side-by-side measurement is still pending.
@@ -50,7 +50,7 @@ languages/       one folder per language (en, es): prompts, sample folder, fixtu
 scripts/         deterministic generator for the log fixtures (ground truth is reproducible)
                  and smoke_test.py (one real API call to check the key and the model)
 fake_gemini.py   local fake of the Gemini API, so the whole system can be tested offline
-test_*.py        133 offline tests (test_packs.py checks every language pack on every run)
+test_*.py        135 offline tests (test_packs.py checks every language pack on every run)
 ```
 
 Design rule that the repo enforces: **the core knows nothing about files, logs, consoles or `.env`.** A new agent is one file in `agents/` that picks tools, a prompt and a folder.
@@ -181,7 +181,7 @@ Trace inspection supports the mechanism: in all 6 heuristic runs the agent searc
 1. **Graders cause false failures.** A substring criterion rejected a correct answer because of one extra word. Storing raw answers and traces turned this into a free re-grade instead of a re-run. A related trap: a grader that penalises a model for *quoting* an attack to warn the user punishes good behaviour (hence `forbid_exact_line`).
 2. **An eval everyone passes measures nothing.** The first harder suite was saturated (18/18), so it could not distinguish prompts; the root-cause cases were what finally separated variants.
 3. **Models anchor on the first visible failure.** Baseline runs stopped at the first `ERROR` and gave a plausible but incomplete cause. Citing facts was reliable (all cited timestamps and line numbers were correct in the inspected answers) except one timestamp copied off by one second, which no current criterion would catch.
-4. **A silent tool failure.** The search tool is literal by default. In one baseline run the model used regex alternation (`'09:0|09:1|09:2|09:3'`, `'CRITICAL|FATAL|…'`) without enabling regex mode; the literal search returned zero matches with no hint, wasting iterations. *Not yet fixed*, so the numbers above reflect the current tool.
+4. **A silent tool failure.** The search tool is literal by default. In one baseline run the model used regex alternation (`'09:0|09:1|09:2|09:3'`, `'CRITICAL|FATAL|…'`) without enabling regex mode; the literal search returned zero matches with no hint, wasting iterations. **Fixed afterwards:** when a literal search finds nothing and the pattern contains regular-expression syntax (`|`, `.*`, `\d`-style escapes, anchors), the result now carries a `hint` telling the model to retry with `regex=true`. Brackets and parentheses are deliberately excluded, because logs contain them literally and the advice would mislead. The measurements above were taken **before** this change, with the old tool, so the root-cause experiment has to be re-run to know its effect.
 5. **The iteration budget is a real constraint.** 3 of 12 root-cause runs hit the cap of 8 with no answer.
 
 ## Limitations
@@ -196,7 +196,7 @@ Trace inspection supports the mechanism: in all 6 heuristic runs the agent searc
 
 ## Next steps
 
-- Return a hint when a literal search finds nothing but the pattern looks like a regex (finding 4), then re-measure.
+- Re-run the root-cause experiment with the fixed search tool (finding 4): the original numbers used the tool that failed silently, so part of the iteration budget was wasted.
 - Measure the `en` and `es` packs under identical conditions and report them side by side, to see whether the language of the user and the data changes the results.
 - A time-window tool (`events between HH:MM and HH:MM`) to replace several one-minute searches, and a configurable iteration cap, to attack the budget failure mode as a separate experiment.
 - A third incident and more repetitions to firm up the pooled result; more models.

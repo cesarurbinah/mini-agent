@@ -9,6 +9,9 @@ Design decisions of the tools (each one answers a real problem):
   - search_logs returns the TOTAL number of matches besides the first lines: this way the model
     does not count lines by hand (LLMs count badly) and knows when the sample is truncated.
   - Outputs are capped (lines, line length): a huge log does not fill the context.
+  - A silent zero is the worst answer for a model: if a literal search finds nothing but the pattern
+    contains regular-expression syntax (the model forgot regex=true), the result carries a hint.
+    Without it the model wastes iterations on searches that could never match (finding 4).
   - Logs are DATA written by third parties (User-Agent, user messages...): a classic prompt
     injection vector. That is why the system instruction warns about it, and why there is an
     eval that attacks it.
@@ -33,6 +36,19 @@ DEFAULT_SYSTEM_PROMPT = PACK.prompt("logs")  # the A/B variant is prompts/logs_h
 
 MAX_SCAN_CHARS = 2000   # per line, when searching: bounds the cost of a regular expression
 MAX_FILES = 50
+
+# Syntax that only makes sense as a regular expression: alternation, wildcards, character-class
+# escapes, and anchors at the ends. Square brackets and parentheses are deliberately NOT here: logs
+# contain them literally ("[ERROR]", "(timeout)"), and advising regex=true for them would mislead.
+_REGEX_TELLS = re.compile(r"\||\.\*|\.\+|\\[dDsSwWb]|^\^|\$$")
+
+REGEX_HINT = ("No lines matched. The pattern contains regular-expression syntax, but regex is false, so it "
+              "was searched as literal text. Retry with regex=true if you meant a regular expression.")
+
+
+def looks_like_regex(pattern: str) -> bool:
+    """True if a literal search term probably was meant as a regular expression."""
+    return _REGEX_TELLS.search(pattern) is not None
 
 
 def make_log_tools(base_dir, max_line_chars: int = 400, default_matches: int = 20,
@@ -99,8 +115,11 @@ def make_log_tools(base_dir, max_line_chars: int = 400, default_matches: int = 2
                         if len(found) < limit:
                             found.append({"file": f.relative_to(base).as_posix(), "line": number,
                                           "text": clip(line)})
-        return {"total_matches": total, "files_searched": len(files), "returned": len(found),
-                "truncated": total > len(found), "matches": found}
+        result = {"total_matches": total, "files_searched": len(files), "returned": len(found),
+                  "truncated": total > len(found), "matches": found}
+        if total == 0 and not regex and looks_like_regex(pattern):
+            result["hint"] = REGEX_HINT
+        return result
 
     @tool(
         description=f"Returns the last lines of a log file in {rel}, with their line numbers.",
