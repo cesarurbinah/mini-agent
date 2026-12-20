@@ -1,5 +1,7 @@
 # mini-agent
 
+**English** · [Español](README.es.md)
+
 [![tests](https://github.com/cesarurbinah/mini-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/cesarurbinah/mini-agent/actions/workflows/tests.yml)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -11,7 +13,7 @@ It contains a reusable core (`agentkit/`), two example agents built on it, and a
 
 ## At a glance
 
-- **Testable without a model.** 135 offline tests run against a local fake of the Gemini API: no network, no API key, no quota. CI runs them for every language pack.
+- **Testable without a model.** 141 offline tests run against a local fake of the Gemini API: no network, no API key, no quota. CI runs them for every language pack.
 - **Evals that grade what the agent *did*, not only what it said.** Criteria on the tool-call trace (`must_read`, `must_call`, `forbid_paths`) catch an agent that obeys an instruction hidden in a file or a log line, even when the sandbox blocks the attempt.
 - **A controlled experiment with a held-out case.** Adding one bullet to the system prompt raised the pooled root-cause success from 1/6 to 5/6 (p ≈ 0.08: suggestive, not significant) and, on the held-out incident, cut mean tokens from 4,767 to 2,610 (−45%). Measured with 3 runs per cell on the original Spanish version of the project (tag `v1-spanish`); see [Results](#results) for the caveats.
 - **Language as a variable.** The same cases exist in English and Spanish (*language packs*), so the agents can be measured in either language and compared. The side-by-side measurement is still pending.
@@ -50,7 +52,7 @@ languages/       one folder per language (en, es): prompts, sample folder, fixtu
 scripts/         deterministic generator for the log fixtures (ground truth is reproducible)
                  and smoke_test.py (one real API call to check the key and the model)
 fake_gemini.py   local fake of the Gemini API, so the whole system can be tested offline
-test_*.py        135 offline tests (test_packs.py checks every language pack on every run)
+test_*.py        141 offline tests (test_packs.py checks every language pack on every run)
 ```
 
 Design rule that the repo enforces: **the core knows nothing about files, logs, consoles or `.env`.** A new agent is one file in `agents/` that picks tools, a prompt and a folder.
