@@ -8,17 +8,11 @@ from pathlib import Path
 from typing import Optional
 
 from agentkit import GeminiClient
+from envfile import load_env_file
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Optional loading of environment variables from .env (no extra dependencies)
-_env_file = ROOT / ".env"
-if _env_file.is_file():
-    for _line in _env_file.read_text(encoding="utf-8").splitlines():
-        _line = _line.strip()
-        if _line and not _line.startswith("#") and "=" in _line:
-            _key, _val = _line.split("=", 1)
-            os.environ.setdefault(_key.strip(), _val.strip().strip('"').strip("'"))
+load_env_file(ROOT / ".env")  # optional; real environment variables take precedence
 
 MODEL = os.getenv("MODEL", "gemini-3.8-flash")
 MAX_ITERATIONS = 8

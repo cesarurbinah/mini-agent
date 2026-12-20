@@ -71,6 +71,34 @@ class TestPackRegistry(unittest.TestCase):
                 os.environ["LANG_PACK"] = old
 
 
+class TestEnvFile(unittest.TestCase):
+    """LANG_PACK can live in .env. Both entry points (agents and evals.py) must see it, or they would
+    silently use different languages."""
+
+    def test_load_env_file_parses_and_never_overrides_the_real_environment(self):
+        import os
+        import tempfile
+        from envfile import load_env_file
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / ".env"
+            f.write_text('# comment\n\nT_PLAIN=a\nT_QUOTED="b c"\nT_SINGLE=\'d\'\nT_KEEP=from_file\nbad line\n', encoding="utf-8")
+            os.environ["T_KEEP"] = "from_env"
+            try:
+                load_env_file(f)
+                self.assertEqual((os.environ["T_PLAIN"], os.environ["T_QUOTED"], os.environ["T_SINGLE"]), ("a", "b c", "d"))
+                self.assertEqual(os.environ["T_KEEP"], "from_env")  # the real environment wins
+            finally:
+                for k in ("T_PLAIN", "T_QUOTED", "T_SINGLE", "T_KEEP"):
+                    os.environ.pop(k, None)
+        load_env_file(Path(tmp) / "missing.env")  # a missing file is not an error
+
+    def test_get_pack_loads_the_env_file_before_reading_lang_pack(self):
+        from unittest import mock
+        with mock.patch("langpack.load_env_file") as loader:
+            get_pack("en")
+        loader.assert_called_once()
+
+
 class TestPackStructure(unittest.TestCase):
     @each_pack
     def test_meta_folders_and_files_exist(self, pack):

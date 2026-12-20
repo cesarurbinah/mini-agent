@@ -15,14 +15,16 @@ in English. What changes with the language of the experiment lives in ONE folder
 The tool descriptions and tool error messages are NOT part of a pack: they are fixed in English
 (it is the dominant language of the field), so the language variable is "what the user and the data say".
 
-The pack is chosen per process with the LANG_PACK environment variable (default: "en"). It is not
-called LANG because the operating system already uses that one for the locale.
+The pack is chosen per process with the LANG_PACK environment variable or a LANG_PACK line in .env
+(default: "en"). It is not called LANG because the operating system already uses that one for the locale.
 
     LANG_PACK=es python3 evals.py
 """
 import json
 import os
 from pathlib import Path
+
+from envfile import load_env_file
 
 ROOT = Path(__file__).resolve().parent
 PACKS_DIR = ROOT / "languages"
@@ -96,4 +98,5 @@ class Pack:
 
 
 def get_pack(name=None):
+    load_env_file(ROOT / ".env")  # LANG_PACK may live in .env: load it BEFORE reading the variable
     return Pack(name or os.environ.get("LANG_PACK", DEFAULT_PACK))
